@@ -1,0 +1,160 @@
+<!-- ===== index.html ===== -->
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tiệm Bánh - Cửa hàng</title>
+  <style>
+    :root{--bg:#f7f6f3;--card:#ffffff;--accent:#e76f51;--muted:#6c6c6c}
+    *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{margin:0;background:linear-gradient(180deg,#fff 0%,var(--bg) 100%);color:#222}
+    header{background:var(--card);padding:24px 20px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 8px rgba(16,24,40,0.06)}
+    header h1{margin:0;font-size:20px;color:var(--accent)}
+    .container{max-width:1100px;margin:28px auto;padding:0 18px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
+    .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(99,99,99,0.06);display:flex;flex-direction:column}
+    .thumb{height:160px;border-radius:8px;background:#f2f2f2;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .thumb img{width:100%;height:100%;object-fit:cover}
+    .meta{padding:10px 4px 0;flex:1}
+    .meta h3{margin:0 0 8px;font-size:16px}
+    .meta p{margin:0;color:var(--muted);font-size:14px}
+    .price{font-weight:700;color:#222;margin-top:8px}
+    .row{display:flex;gap:8px}
+    button{background:var(--accent);color:#fff;border:0;padding:10px 12px;border-radius:8px;cursor:pointer}
+    .order-panel{position:fixed;right:18px;bottom:18px;width:320px;background:var(--card);padding:12px;border-radius:12px;box-shadow:0 8px 26px rgba(16,24,40,0.12)}
+    .order-panel h4{margin:0 0 10px}
+    input,textarea,select{width:100%;padding:8px;border-radius:8px;border:1px solid #eee;margin-top:8px}
+    small{color:var(--muted)}
+    footer{margin-top:36px;text-align:center;color:var(--muted);font-size:13px}
+    .topbar-actions{display:flex;gap:8px}
+    @media(max-width:520px){.order-panel{position:static;margin:18px}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Tiệm Bánh của Bạn</h1>
+    <div class="topbar-actions">
+      <a href="admin.html" style="text-decoration:none"><button>Portal quản trị</button></a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section>
+      <label for="filePicker">(Tùy chọn) Thêm ảnh sản phẩm cục bộ để upload demo: <input id="filePicker" type="file" accept="image/*"></label>
+    </section>
+
+    <section style="margin-top:18px">
+      <div id="products" class="grid"></div>
+    </section>
+
+    <div class="order-panel" id="orderPanel">
+      <h4>Giỏ hàng</h4>
+      <div id="cartItems"><small>Chưa có sản phẩm.</small></div>
+      <hr />
+      <input id="custName" placeholder="Tên người nhận" />
+      <input id="custPhone" placeholder="Số điện thoại" />
+      <textarea id="custNote" placeholder="Ghi chú (ví dụ: giao giờ nào)"></textarea>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button id="placeOrder">Đặt hàng</button>
+        <button id="clearCart" style="background:#999">Xóa</button>
+      </div>
+      <div id="status" style="margin-top:8px;font-size:13px;color:var(--muted)"></div>
+    </div>
+
+    <footer>© Tiệm Bánh - Demo | Hình ảnh lấy từ ổ đĩa cục bộ hoặc Google Drive</footer>
+  </main>
+
+  <script>
+    // CONFIG: Thay urlApi bằng URL của Apps Script Web App (deploy web app)
+    let urlApi = 'https://script.google.com/macros/s/AKfycbw91rHcjY60r5APHSbdBiL8WwfkvIEIsfSSnsQJiNqDbHBrBa-o9xTOUN8lTMjrWE2cZA/exec';
+
+    // local cart state
+    const CART = [];
+
+    async function fetchProducts(){
+      try{
+        const res = await fetch(urlApi + '?action=getProducts');
+        const data = await res.json();
+        // API returns { products: [...] } or plain array
+        return data.products || data || [];
+      }catch(e){
+        console.warn('Không lấy được sản phẩm từ API, dùng demo local', e);
+        return [
+          {id:'p-1',name:'Bánh Kem Socola',price:120000,description:'Bánh socola mềm mịn',image:''},
+          {id:'p-2',name:'Bánh Trái Cây',price:150000,description:'Tươi ngon mỗi ngày',image:''}
+        ];
+      }
+    }
+
+    function renderProducts(list){
+      const wrap = document.getElementById('products');wrap.innerHTML='';
+      list.forEach(p=>{
+        const card = document.createElement('div');card.className='card';
+        const thumb = document.createElement('div');thumb.className='thumb';
+        const img = document.createElement('img');
+        img.alt = p.name;
+        img.src = p.image || 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="100%" height="100%" fill="%23f2f2f2"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="%23999">No+image</text></svg>';
+        thumb.appendChild(img);
+        card.appendChild(thumb);
+        const meta = document.createElement('div');meta.className='meta';
+        meta.innerHTML = `<h3>${p.name}</h3><p>${p.description||''}</p><div class='price'>${formatPrice(p.price)}</div>`;
+        card.appendChild(meta);
+        const btnRow = document.createElement('div');btnRow.className='row';
+        const addBtn = document.createElement('button');addBtn.textContent='Thêm vào giỏ';
+        addBtn.onclick = ()=>{ addToCart(p); };
+        btnRow.appendChild(addBtn);
+        card.appendChild(btnRow);
+        wrap.appendChild(card);
+      });
+    }
+
+    function formatPrice(v){ if(!v && v!==0) return '-'; return new Intl.NumberFormat('vi-VN').format(Number(v))+'₫'; }
+
+    function addToCart(p){
+      const found = CART.find(x=>x.id===p.id);
+      if(found) found.qty++;
+      else CART.push({...p,qty:1});
+      renderCart();
+    }
+
+    function renderCart(){
+      const wrap = document.getElementById('cartItems');
+      if(CART.length===0){ wrap.innerHTML='<small>Chưa có sản phẩm.</small>'; return; }
+      wrap.innerHTML='';
+      CART.forEach(item=>{
+        const div = document.createElement('div'); div.style.marginBottom='8px';
+        div.innerHTML = `<strong>${item.name}</strong> <small>(${item.qty})</small><div style='color:var(--muted)'>${formatPrice(item.price*item.qty)}</div>`;
+        wrap.appendChild(div);
+      });
+      const total = CART.reduce((s,i)=>s + (Number(i.price)||0)*i.qty,0);
+      const tdiv = document.createElement('div'); tdiv.style.marginTop='8px'; tdiv.innerHTML = `<strong>Tổng:</strong> ${formatPrice(total)}`;
+      wrap.appendChild(tdiv);
+    }
+
+    document.getElementById('placeOrder').addEventListener('click', async ()=>{
+      const name = document.getElementById('custName').value.trim();
+      const phone = document.getElementById('custPhone').value.trim();
+      const note = document.getElementById('custNote').value.trim();
+      if(CART.length===0){ alert('Giỏ hàng rỗng'); return; }
+      if(!name || !phone){ alert('Vui lòng nhập tên và số điện thoại'); return; }
+      const payload = {action:'createOrder', order:{name,phone,note,items:CART}};
+      setStatus('Đang gửi...');
+      try{
+        const res = await fetch(urlApi, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+        const j = await res.json();
+        if(j.success){ setStatus('Đặt hàng thành công! Mã: '+j.orderId); CART.length=0; renderCart(); document.getElementById('custName').value=''; document.getElementById('custPhone').value=''; document.getElementById('custNote').value=''; }
+        else setStatus('Lỗi: '+(j.message||'Không rõ'));
+      }catch(e){ setStatus('Không gửi được đơn — xem console.'); console.error(e); }
+    });
+
+    document.getElementById('clearCart').addEventListener('click', ()=>{ CART.length=0; renderCart(); setStatus('Đã xóa giỏ hàng'); });
+    function setStatus(t){document.getElementById('status').textContent=t}
+
+    // Init
+    (async ()=>{ const prods = await fetchProducts(); renderProducts(prods); renderCart(); })();
+
+  </script>
+
+</body>
+</html>
